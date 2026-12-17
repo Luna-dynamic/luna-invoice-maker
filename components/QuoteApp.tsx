@@ -22,6 +22,7 @@ export default function QuoteApp() {
   const [tri, setTri] = useState<Float32Array | null>(null);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [error, setError] = useState("");
+  const [matsError, setMatsError] = useState("");
 
   const [material, setMaterial] = useState("PLA");
   const [colour, setColour] = useState("");
@@ -45,15 +46,17 @@ export default function QuoteApp() {
   const [done, setDone] = useState<Done | null>(null);
   const leadId = useRef<string | null>(null);
 
-  useEffect(() => {
-    fetch("/api/materials")
+  function loadMats() {
+    setMatsError("");
+    fetch("/api/materials", { cache: "no-store" })
       .then((r) => r.json())
       .then((j) => {
-        if (j.materials) setMats(j.materials);
-        else setError(j.error ?? "Could not load materials.");
+        if (j.materials?.length) setMats(j.materials);
+        else setMatsError(j.error ?? "No materials are available right now.");
       })
-      .catch(() => setError("Could not load materials."));
-  }, []);
+      .catch(() => setMatsError("Could not reach the server."));
+  }
+  useEffect(loadMats, []);
 
   const mat = mats.find((m) => m.code === material) ?? mats[0];
   useEffect(() => {
@@ -307,7 +310,15 @@ export default function QuoteApp() {
                 <button className="btn" disabled={busy || !quote.fits} onClick={placeOrder}>{busy ? "Placing order…" : "Place order"}</button>
               </>
             ) : (
-              <p className="muted">{file ? "Choose an available delivery option to see your quote." : "Upload a model to see your quote."}</p>
+              <p className={matsError && file ? "warn" : "muted"}>
+                {!file
+                  ? "Upload a model to see your quote."
+                  : !mat
+                    ? matsError
+                      ? <>Material prices couldn&apos;t be loaded: {matsError} <button type="button" className="link" style={{ background: "none", border: 0, padding: 0, font: "inherit", cursor: "pointer" }} onClick={loadMats}>Retry</button></>
+                      : "Loading material prices…"
+                    : "That delivery method isn't available for the chosen area – pick another method or area."}
+              </p>
             )}
           </div>
         </aside>
